@@ -277,15 +277,15 @@ export function runPhase3IntegrationTests(): void {
   // ------------------------------------------------------------------
   {
     const grid = createInitialValleyGrid();
-    // Cari rute dari Gerbang Masuk (11, 23) berbelok ke ujung barat jalan melintang (3, 12)
+    // Cari rute dari Gerbang Masuk (62, 124) berbelok ke (50, 112) pada jalan melintang
     const route = findPathOnWalkway(
       grid,
-      { col: 11, row: 23 },
-      { col: 3, row: 12 }
+      { col: 62, row: 124 },
+      { col: 50, row: 112 }
     );
     assertCondition(
-      route !== null && route.length === 11 + 8,
-      'Rute A* dari (11,23) ke (3,12) wajib sepanjang tepat 19 langkah Manhattan di atas PATH'
+      route !== null && route.length === 12 + 12,
+      'Rute A* dari (62,124) ke (50,112) wajib sepanjang tepat 24 langkah Manhattan di atas PATH'
     );
 
     for (const step of route!) {
@@ -298,7 +298,7 @@ export function runPhase3IntegrationTests(): void {
     // Tujuan di atas rumput/sungai wajib ditolak (null)
     const invalidGrassRoute = findPathOnWalkway(
       grid,
-      { col: 11, row: 23 },
+      { col: 62, row: 124 },
       { col: 2, row: 2 }
     );
     assertCondition(
@@ -316,12 +316,12 @@ export function runPhase3IntegrationTests(): void {
     let grid = createInitialValleyGrid();
     let facilities: Record<string, FacilityInstance> = {};
 
-    // 1. Bangun Pull-Up Bar (STRENGTH) di (10, 16) menempel pada jalan utama col=11
+    // 1. Bangun Pull-Up Bar (STRENGTH) di (61, 116) menempel pada jalan utama col=62
     const pullUp = placeFacilityOnGrid(grid, facilities, {
       id: 'pullup-main',
       definitionId: 'PULL_UP_BAR',
       zone: 'STRENGTH',
-      origin: { col: 10, row: 16 },
+      origin: { col: 61, row: 116 },
       footprint: { width: 1, height: 1 },
       maxCapacity: 2,
       ticketPrice: 10,
@@ -331,12 +331,12 @@ export function runPhase3IntegrationTests(): void {
     grid = pullUp.grid;
     facilities = pullUp.facilities;
 
-    // 2. Bangun Smoothie & Protein Kitchen (NUTRITION) tepat di seberang pintu keluar (12, 16) -> Sinergi +30%!
+    // 2. Bangun Smoothie & Protein Kitchen (NUTRITION) tepat di seberang pintu keluar (63, 116) -> Sinergi +30%!
     const kitchen = placeFacilityOnGrid(grid, facilities, {
       id: 'kitchen-main',
       definitionId: 'SMOOTHIE_KITCHEN',
       zone: 'NUTRITION',
-      origin: { col: 12, row: 16 },
+      origin: { col: 63, row: 116 },
       footprint: { width: 2, height: 2 },
       maxCapacity: 4,
       ticketPrice: 12,
@@ -346,13 +346,26 @@ export function runPhase3IntegrationTests(): void {
     grid = kitchen.grid;
     facilities = kitchen.facilities;
 
-    // 3. Bangun sambungan PATH ke tepi sungai (11, 2) dan Recovery Bench di (10, 2) -> Sinergi +15%!
-    grid = placePathTile(grid, { col: 11, row: 2 }).grid;
+    // 3. Bangun Taman Pohon & Recovery Bench di (65, 111) dan (66, 111) menempel PATH row 112 -> Sinergi +15%!
+    const park = placeFacilityOnGrid(grid, facilities, {
+      id: 'tree-main',
+      definitionId: 'SHADE_TREE_PARK',
+      zone: 'DECORATION',
+      origin: { col: 65, row: 111 },
+      footprint: { width: 1, height: 1 },
+      maxCapacity: 0,
+      ticketPrice: 0,
+      dailyUpkeep: 2,
+      rating: 5,
+    });
+    grid = park.grid;
+    facilities = park.facilities;
+
     const recovery = placeFacilityOnGrid(grid, facilities, {
       id: 'recovery-river',
       definitionId: 'RECOVERY_BENCH',
       zone: 'RECOVERY',
-      origin: { col: 10, row: 2 },
+      origin: { col: 66, row: 111 },
       footprint: { width: 1, height: 1 },
       maxCapacity: 2,
       ticketPrice: 6,

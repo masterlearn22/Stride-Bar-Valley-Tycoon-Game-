@@ -1,7 +1,8 @@
 // Target Path: tests/engine/gridSystem.test.ts
-// Unit test deterministik untuk Fase 2: Peta Grid 24x24, Validasi Penempatan Multi-Tile,
+// Unit test deterministik untuk Fase 2: Peta Grid 125x125, Validasi Penempatan Multi-Tile (termasuk Gym 6x6 & Park 8x8),
 // Sinergi Tata Letak Spasial (Location Economics), dan Proyeksi Koordinat Canvas Isometric.
 
+import { getFacilitySpritePath } from '../../src/config/assetsConfig';
 import { GRID_CONFIG } from '../../src/config/gridConfig';
 import {
   createInitialValleyGrid,
@@ -9,12 +10,13 @@ import {
   placePathTile,
   validateFacilityPlacement,
 } from '../../src/engine/gridSystem';
+import { upgradeFacilityAction } from '../../src/engine/stateManager';
 import {
   gridToIsoScreen,
   IsoCamera,
   isoScreenToGrid,
 } from '../../src/renderer/canvasRenderer';
-import { FacilityInstance } from '../../src/types/gameTypes';
+import { FacilityInstance, GameState } from '../../src/types/gameTypes';
 
 function assertCondition(condition: boolean, label: string): void {
   if (!condition) {
@@ -39,44 +41,48 @@ export function runGridSystemUnitTests(): void {
   const passedSuites: string[] = [];
 
   // ------------------------------------------------------------------
-  // TEST 1: Inisialisasi Peta 24x24 (Sungai Tepi Peta, Rumput, & Jalan Setapak)
+  // TEST 1: Inisialisasi Peta 125x125 (Sungai Tepi Peta, Rumput, & Jalan Setapak)
   // ------------------------------------------------------------------
   {
     const grid = createInitialValleyGrid();
-    assertCondition(grid.length === 24, 'Tinggi peta wajib 24 baris');
-    assertCondition(grid[0].length === 24, 'Lebar peta wajib 24 kolom');
+    assertCondition(grid.length === 125, 'Tinggi peta wajib 125 baris');
+    assertCondition(grid[0].length === 125, 'Lebar peta wajib 125 kolom');
     assertCondition(
       grid[0][5].terrain === 'RIVER' && grid[1][5].terrain === 'RIVER',
-      'Tepi utara peta (baris 0..1) wajib berupa aliran sungai (RIVER)'
+      'Tepi utara peta wajib berupa aliran sungai (RIVER)'
     );
     assertCondition(
-      grid[23][11].terrain === 'PATH',
-      'Gerbang masuk utama (11, 23) wajib berupa jalan setapak (PATH)'
+      grid[60][124].terrain === 'RIVER',
+      'Tepi timur peta wajib berupa aliran sungai (RIVER)'
     );
     assertCondition(
-      grid[12][6].terrain === 'PATH',
-      'Jalur melintang tengah lembah wajib berupa PATH'
+      grid[124][62].terrain === 'PATH',
+      'Gerbang masuk utama (62, 124) wajib berupa jalan setapak (PATH)'
+    );
+    assertCondition(
+      grid[112][40].terrain === 'PATH',
+      'Jalur melintang lembah (row 112) wajib berupa PATH'
     );
 
-    passedSuites.push('1. Inisialisasi Peta Lembah 24x24 (Grass, River, Path)');
+    passedSuites.push('1. Inisialisasi Peta Lembah 125x125 (Grass, River, Path)');
   }
 
   // ------------------------------------------------------------------
-  // TEST 2: Validasi Penempatan Bangunan Multi-Tile (1x1, 2x2, 4x2)
+  // TEST 2: Validasi Penempatan Bangunan Multi-Tile (1x1, 4x2, Gym 6x6, Park 8x8)
   // ------------------------------------------------------------------
   {
     let grid = createInitialValleyGrid();
     let facilities: Record<string, FacilityInstance> = {};
 
-    // A. Gagal: Keluar batas peta 24x24 (Lintasan Lari 4x2 di col 22)
+    // A. Gagal: Keluar batas peta 125x125 (Lintasan Lari 4x2 di col 123)
     const outOfBounds = validateFacilityPlacement(
       grid,
-      { col: 22, row: 10 },
+      { col: 123, row: 110 },
       { width: 4, height: 2 }
     );
     assertCondition(
       !outOfBounds.isValid && outOfBounds.rejectionReason === 'OUT_OF_BOUNDS',
-      'Bangunan 4x2 yang melewati kolom 23 wajib ditolak (OUT_OF_BOUNDS)'
+      'Bangunan 4x2 yang melewati kolom 124 wajib ditolak (OUT_OF_BOUNDS)'
     );
 
     // B. Gagal: Di atas aliran sungai
@@ -93,7 +99,7 @@ export function runGridSystemUnitTests(): void {
     // C. Gagal: Di tengah rumput terisolasi tanpa akses jalan setapak (PATH)
     const noPath = validateFacilityPlacement(
       grid,
-      { col: 4, row: 6 },
+      { col: 20, row: 40 },
       { width: 2, height: 2 }
     );
     assertCondition(
@@ -101,29 +107,54 @@ export function runGridSystemUnitTests(): void {
       'Bangunan tanpa akses minimal 1 tile PATH wajib ditolak (NO_ADJACENT_PATH)'
     );
 
-    // D. Sukses: Lintasan Lari 4x2 di (6, 10) -> sisi bawah (baris 11) menempel tepat ke PATH baris 12!
-    const trackPlacement = placeFacilityOnGrid(grid, facilities, {
-      id: 'track-1',
-      definitionId: 'RUNNING_TRACK',
-      zone: 'CARDIO',
-      origin: { col: 6, row: 10 },
-      footprint: { width: 4, height: 2 },
-      maxCapacity: 8,
-      ticketPrice: 14,
-      dailyUpkeep: 38,
-      rating: 16,
+    // D. Sukses: Gym & Fitness Center 6x6 di (55, 106) -> sisi bawah (baris 111) menempel ke PATH baris 112
+    const gymPreset = GRID_CONFIG.sampleFacilities.GYM_CENTER;
+    const gymPlacement = placeFacilityOnGrid(grid, facilities, {
+      id: 'gym-1',
+      definitionId: gymPreset.definitionId,
+      zone: gymPreset.zone,
+      origin: { col: 55, row: 106 },
+      footprint: gymPreset.footprint,
+      maxCapacity: gymPreset.baseCapacity,
+      ticketPrice: gymPreset.baseTicketPrice,
+      dailyUpkeep: gymPreset.dailyUpkeep,
+      rating: gymPreset.baseRating,
     });
     assertCondition(
-      trackPlacement.validation.isValid && trackPlacement.placedFacility !== null,
-      'Lintasan Lari 4x2 yang menempel pada PATH baris 12 wajib valid'
+      gymPlacement.validation.isValid &&
+        gymPreset.footprint.width === 6 &&
+        gymPreset.footprint.height === 6,
+      'Gym & Fitness Center 6x6 yang menempel pada PATH baris 112 wajib valid'
     );
-    grid = trackPlacement.grid;
-    facilities = trackPlacement.facilities;
+    grid = gymPlacement.grid;
+    facilities = gymPlacement.facilities;
 
-    // E. Gagal: Menumpuk sebagian di atas Lintasan Lari 4x2 yang sudah berdiri
+    // E. Sukses: Taman Olahraga Calisthenics 8x8 di (64, 113) -> menempel ke PATH baris 112
+    const parkPreset = GRID_CONFIG.sampleFacilities.CALISTHENICS_PARK;
+    const parkPlacement = placeFacilityOnGrid(grid, facilities, {
+      id: 'park-1',
+      definitionId: parkPreset.definitionId,
+      zone: parkPreset.zone,
+      origin: { col: 64, row: 113 },
+      footprint: parkPreset.footprint,
+      maxCapacity: parkPreset.baseCapacity,
+      ticketPrice: parkPreset.baseTicketPrice,
+      dailyUpkeep: parkPreset.dailyUpkeep,
+      rating: parkPreset.baseRating,
+    });
+    assertCondition(
+      parkPlacement.validation.isValid &&
+        parkPreset.footprint.width === 8 &&
+        parkPreset.footprint.height === 8,
+      'Taman Olahraga Calisthenics 8x8 yang menempel pada PATH baris 112 wajib valid'
+    );
+    grid = parkPlacement.grid;
+    facilities = parkPlacement.facilities;
+
+    // F. Gagal: Menumpuk sebagian di atas Gym 6x6 yang sudah berdiri
     const overlapCheck = validateFacilityPlacement(
       grid,
-      { col: 9, row: 10 },
+      { col: 58, row: 110 },
       { width: 2, height: 2 }
     );
     assertCondition(
@@ -132,7 +163,28 @@ export function runGridSystemUnitTests(): void {
       'Bangunan yang menumpuk di atas fasilitas lain wajib ditolak'
     );
 
-    passedSuites.push('2. Validasi Penempatan Multi-Tile (1x1, 2x2, 4x2) & Akses PATH');
+    // G. Verifikasi Upgrade Level 1 -> 2 -> 3 mengubah fitur kapasitas/rating & path sprite bangunan
+    const dummyState = {
+      cash: 5000,
+      facilities,
+    } as unknown as GameState;
+    const upg2 = upgradeFacilityAction(dummyState, 'gym-1');
+    const upg3 = upgradeFacilityAction(upg2.state, 'gym-1');
+    assertCondition(
+      upg2.success &&
+        upg3.success &&
+        upg3.state.facilities['gym-1'].level === 3 &&
+        upg3.state.facilities['gym-1'].maxCapacity >
+          facilities['gym-1'].maxCapacity &&
+        upg3.state.facilities['gym-1'].rating > facilities['gym-1'].rating &&
+        getFacilitySpritePath('GYM_CENTER', 1) !==
+          getFacilitySpritePath('GYM_CENTER', 2) &&
+        getFacilitySpritePath('GYM_CENTER', 2) !==
+          getFacilitySpritePath('GYM_CENTER', 3),
+      'Upgrade Level 1->2->3 wajib meningkatkan kapasitas/rating dan menggunakan sprite berbeda per level'
+    );
+
+    passedSuites.push('2. Validasi Penempatan Multi-Tile (6x6 Gym, 8x8 Calisthenics Park) & Upgrade Level');
   }
 
   // ------------------------------------------------------------------
@@ -142,13 +194,12 @@ export function runGridSystemUnitTests(): void {
     let grid = createInitialValleyGrid();
     let facilities: Record<string, FacilityInstance> = {};
 
-    // 1) Bangun Pull-Up Bar (1x1, STRENGTH) di (10, 15) -> tepat di kiri PATH utama col=11,
-    //    sehingga exitTile-nya otomatis berada di (11, 15).
+    // 1) Bangun Pull-Up Bar (1x1, STRENGTH) di (61, 115) -> menempel kiri PATH utama col=62, exitTile (62, 115)
     const pullUpRes = placeFacilityOnGrid(grid, facilities, {
       id: 'pullup-1',
       definitionId: 'PULL_UP_BAR',
       zone: 'STRENGTH',
-      origin: { col: 10, row: 15 },
+      origin: { col: 61, row: 115 },
       footprint: { width: 1, height: 1 },
       maxCapacity: 2,
       ticketPrice: 8,
@@ -159,13 +210,12 @@ export function runGridSystemUnitTests(): void {
     grid = pullUpRes.grid;
     facilities = pullUpRes.facilities;
 
-    // 2) Bangun Smoothie Kitchen (2x2, NUTRITION) di seberang jalan (12, 15).
-    //    Jarak Manhattan terdekat dari footprint (12,15) ke exitTile Pull-Up Bar (11,15) = 1 (<= 3) -> Bonus +30%!
+    // 2) Bangun Smoothie Kitchen (2x2, NUTRITION) di seberang jalan (63, 115) -> jarak <= 3 -> Bonus +30%!
     const kitchenRes = placeFacilityOnGrid(grid, facilities, {
       id: 'kitchen-1',
       definitionId: 'SMOOTHIE_KITCHEN',
       zone: 'NUTRITION',
-      origin: { col: 12, row: 15 },
+      origin: { col: 63, row: 115 },
       footprint: { width: 2, height: 2 },
       maxCapacity: 5,
       ticketPrice: 12,
@@ -183,18 +233,23 @@ export function runGridSystemUnitTests(): void {
       'Smoothie Kitchen di dekat pintu keluar Strength wajib mendapat +30% peluang transaksi'
     );
 
-    // 3) Sambungkan 1 tile PATH ke tepi sungai di (11, 2) tidak perlu karena mainSpinePath mulai dari row=3,
-    //    jadi (10, 2) bersebelahan langsung dengan RIVER di (10, 1) namun butuh PATH di sebelahnya:
-    //    Mari tambahkan PATH di (11, 2), lalu tempatkan Recovery Bench (1x1) di (10, 2) yang menyentuh RIVER (10, 1)!
-    const pathNearRiver = placePathTile(grid, { col: 11, row: 2 });
-    assertCondition(pathNearRiver.success, 'Penambahan tile PATH di (11,2) berhasil');
-    grid = pathNearRiver.grid;
+    // 3) Sambungkan jalan ke tepi sungai utara di col=62, lalu tempatkan Recovery Bench di col=61 menyentuh RIVER!
+    let riverBankRow = 4;
+    for (let r = 1; r <= 6; r++) {
+      if (grid[r - 1][61].terrain === 'RIVER' && grid[r][61].terrain === 'GRASS') {
+        riverBankRow = r;
+        break;
+      }
+    }
+    for (let r = riverBankRow; r <= 6; r++) {
+      grid = placePathTile(grid, { col: 62, row: r }).grid;
+    }
 
     const benchRes = placeFacilityOnGrid(grid, facilities, {
       id: 'bench-river',
       definitionId: 'RECOVERY_BENCH',
       zone: 'RECOVERY',
-      origin: { col: 10, row: 2 },
+      origin: { col: 61, row: riverBankRow },
       footprint: { width: 1, height: 1 },
       maxCapacity: 2,
       ticketPrice: 6,
@@ -212,14 +267,12 @@ export function runGridSystemUnitTests(): void {
       'Recovery Bench yang bersebelahan dengan sungai wajib mendapat +15% pemulihan fatigue'
     );
 
-    // 4) Uji Penalti Lingkungan (-20%): Tempatkan Kebun/Kompos (2x2, AGRICULTURE) di (12, 18),
-    //    menempel pada PATH col=11. Jarak Manhattan dari (12,18) ke Smoothie Kitchen (12..13, 15..16)
-    //    adalah |18 - 16| = 2 tile (< 3 tile) -> wajib memicu penalti -20% estetika pada Smoothie Kitchen!
+    // 4) Uji Penalti Lingkungan (-20%): Tempatkan Kebun (2x2, AGRICULTURE) di (63, 118) (< 3 tile dari kitchen)
     const farmTooClose = placeFacilityOnGrid(grid, facilities, {
       id: 'farm-close',
       definitionId: 'BANANA_COMPOST_FARM',
       zone: 'AGRICULTURE',
-      origin: { col: 12, row: 18 },
+      origin: { col: 63, row: 118 },
       footprint: { width: 2, height: 2 },
       maxCapacity: 3,
       ticketPrice: 0,
@@ -234,9 +287,8 @@ export function runGridSystemUnitTests(): void {
       facilities['kitchen-1'].spatialSynergy.aestheticPenaltyPct,
       -0.20,
       1e-9,
-      'Cafe/Kitchen yang berjarak 2 tile (< 3) dari Agriculture wajib terkena penalti -20% estetika'
+      'Cafe/Kitchen yang berjarak < 3 tile dari Agriculture wajib terkena penalti -20% estetika'
     );
-    // Pastikan bonus positif +30% sebelumnya tetap aktif bersamaan dengan catatan penalti
     assertAlmostEqual(
       facilities['kitchen-1'].spatialSynergy.conversionBonusPct,
       0.30,
@@ -248,7 +300,7 @@ export function runGridSystemUnitTests(): void {
   }
 
   // ------------------------------------------------------------------
-  // TEST 4: Akurasi Proyeksi & Picking Kursor Isometric (Grid <-> Screen)
+  // TEST 4: Akurasi Proyeksi & Picking Kursor Isometric (Grid <-> Screen) pada 125x125
   // ------------------------------------------------------------------
   {
     const camera: IsoCamera = {
@@ -259,9 +311,8 @@ export function runGridSystemUnitTests(): void {
 
     const halfH = GRID_CONFIG.isometricTile.tileHeightPx / 2;
 
-    // Verifikasi seluruh 24x24 tile: klik tepat di titik tengah belah ketupat tile wajib kembali ke (col, row) yang sama
-    for (let row = 0; row < 24; row++) {
-      for (let col = 0; col < 24; col++) {
+    for (let row = 0; row < 125; row++) {
+      for (let col = 0; col < 125; col++) {
         const topVertex = gridToIsoScreen({ col, row }, camera);
         const tileCenter = { x: topVertex.x, y: topVertex.y + halfH };
         const picked = isoScreenToGrid(tileCenter, camera);
@@ -274,7 +325,7 @@ export function runGridSystemUnitTests(): void {
       }
     }
 
-    passedSuites.push('4. Akurasi Picking Kursor 2D Isometric pada Seluruh 576 Tile (24x24)');
+    passedSuites.push('4. Akurasi Picking Kursor 2D Isometric pada Seluruh 15.625 Tile (125x125)');
   }
 
   console.log('=== HASIL VERIFIKASI UNIT TEST FASE 2 ===');
