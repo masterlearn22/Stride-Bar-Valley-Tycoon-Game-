@@ -1,5 +1,5 @@
 // Offline Cache-First Service Worker untuk Stride & Bar Valley
-const CACHE_NAME = 'stride-bar-valley-cache-v1';
+const CACHE_NAME = 'stride-bar-valley-cache-v2';
 
 self.addEventListener('install', (event) => {
   const scopeUrl = self.registration.scope;
@@ -11,7 +11,8 @@ self.addEventListener('install', (event) => {
           scopeUrl,
           `${scopeUrl}index.html`,
           `${scopeUrl}manifest.webmanifest`,
-          `${scopeUrl}icon.svg`,
+          `${scopeUrl}assets/ui/app_icon_192.png`,
+          `${scopeUrl}assets/ui/app_icon.png`,
         ])
       )
       .then(() => self.skipWaiting())
