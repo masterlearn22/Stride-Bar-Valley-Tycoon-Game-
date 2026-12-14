@@ -4,6 +4,7 @@
 // grafik SVG arus kas bersih 7 hari terakhir (100% offline), dan saran optimasi otomatis.
 
 import React from 'react';
+import { resolveAssetUrl, UI_ASSET_PATHS } from '../config/assetsConfig';
 import { GRID_CONFIG } from '../config/gridConfig';
 import {
   DailyFinancialLedger,
@@ -94,13 +95,22 @@ export const FinancialReportModal: React.FC<FinancialReportModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 select-none">
       <div className="w-full max-w-xl max-h-[88dvh] overflow-y-auto bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-xl bg-slate-100 text-slate-600">
-              Buku Kas Lembah • Hari ke-{dayNumber}
-            </span>
-            <h2 className="mt-1 text-lg font-bold text-slate-900">
-              Laporan Keuangan Harian
-            </h2>
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200/80 flex items-center justify-center p-1.5 shrink-0">
+              <img
+                src={resolveAssetUrl(UI_ASSET_PATHS.iconFinance)}
+                alt=""
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div>
+              <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-xl bg-slate-100 text-slate-600">
+                Buku Kas Lembah • Hari ke-{dayNumber}
+              </span>
+              <h2 className="mt-1 text-lg font-bold text-slate-900">
+                Laporan Keuangan Harian
+              </h2>
+            </div>
           </div>
           <button
             type="button"

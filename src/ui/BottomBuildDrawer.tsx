@@ -4,6 +4,10 @@
 // Menampilkan biaya bangun, biaya perawatan harian (upkeep), dan kapasitas slot masing-masing bangunan.
 
 import React, { useState } from 'react';
+import {
+  FACILITY_SPRITE_PATHS,
+  resolveAssetUrl,
+} from '../config/assetsConfig';
 import { FacilityFootprintPreset } from '../config/gridConfig';
 import { FacilityZone } from '../types/gameTypes';
 
@@ -27,7 +31,7 @@ const DRAWER_TABS: readonly DrawerTabDefinition[] = [
   },
   {
     id: 'TAB_CALISTHENICS',
-    label: 'Kalistenik',
+    label: 'Gym & Kalistenik',
     zones: ['STRENGTH'],
   },
   {
@@ -115,7 +119,7 @@ export const BottomBuildDrawer: React.FC<BottomBuildDrawerProps> = ({
 
         {/* Daftar Kartu Bangunan */}
         {!isCollapsed && (
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
             {filteredPresets.map((preset) => {
               const canAfford = currentCash >= preset.baseCost;
               const isSelected =
@@ -138,13 +142,28 @@ export const BottomBuildDrawer: React.FC<BottomBuildDrawerProps> = ({
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-slate-900">
-                        {preset.displayName}
-                      </span>
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-xl bg-slate-200/80 text-slate-700 tabular-nums">
-                        {preset.footprint.width}x{preset.footprint.height}
-                      </span>
+                    <div className="flex items-center gap-2.5">
+                      {FACILITY_SPRITE_PATHS[preset.definitionId] && (
+                        <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center p-1 shrink-0">
+                          <img
+                            src={resolveAssetUrl(
+                              FACILITY_SPRITE_PATHS[preset.definitionId]
+                            )}
+                            alt={preset.displayName}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
+                            {preset.displayName}
+                          </span>
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-xl bg-slate-200/80 text-slate-700 tabular-nums shrink-0">
+                            {preset.footprint.width}x{preset.footprint.height}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
 

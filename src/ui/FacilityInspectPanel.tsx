@@ -5,9 +5,14 @@
 // dan slider pengaturan harga tiket/produk.
 
 import React from 'react';
+import {
+  getFacilitySpritePath,
+  resolveAssetUrl,
+} from '../config/assetsConfig';
 import { FacilityFootprintPreset } from '../config/gridConfig';
 import { NUTRITION_CONFIG } from '../config/nutritionConfig';
 import { calculateROI } from '../engine/economyEngine';
+import { getFacilityUpgradeFeatureSummary } from '../engine/stateManager';
 import { FacilityInstance } from '../types/gameTypes';
 
 export interface FacilityInspectPanelProps {
@@ -63,17 +68,41 @@ export const FacilityInspectPanel: React.FC<FacilityInspectPanelProps> = ({
     facility.zone === 'RECOVERY' ||
     facility.zone === 'NUTRITION';
 
+  const currentSpritePath = getFacilitySpritePath(
+    facility.definitionId,
+    facility.level
+  );
+  const nextSpritePath = getFacilitySpritePath(
+    facility.definitionId,
+    roiAnalysis.targetLevel
+  );
+  const nextUpgradeSummary = getFacilityUpgradeFeatureSummary(
+    preset,
+    roiAnalysis.targetLevel
+  );
+
   return (
     <aside className="w-80 bg-white/95 border border-slate-200 rounded-3xl p-4 select-none pointer-events-auto">
       {/* Header Nama Bangunan & Level */}
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-xl bg-slate-100 text-slate-600">
-            {facility.zone} • Level {facility.level}
-          </span>
-          <h3 className="mt-1 text-base font-bold text-slate-900">
-            {preset.displayName}
-          </h3>
+        <div className="flex items-center gap-2.5 min-w-0">
+          {currentSpritePath && (
+            <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-center p-1 shrink-0">
+              <img
+                src={resolveAssetUrl(currentSpritePath)}
+                alt={preset.displayName}
+                className="w-full h-full object-contain"
+              />
+            </div>
+          )}
+          <div className="min-w-0">
+            <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-xl bg-slate-100 text-slate-600">
+              {facility.zone} • Level {facility.level}
+            </span>
+            <h3 className="mt-1 text-base font-bold text-slate-900 leading-tight">
+              {preset.displayName}
+            </h3>
+          </div>
         </div>
         <button
           type="button"
@@ -112,8 +141,11 @@ export const FacilityInspectPanel: React.FC<FacilityInspectPanelProps> = ({
 
           {isOverCapacity && (
             <p className="mt-1.5 text-[11px] text-rose-600 font-medium">
-              Antrean padat: penalti kepuasan -
-              {Math.round(facility.congestionPenaltyPct * 100)}% & durasi +10%.
+              {facility.congestionPenaltyPct > 0
+                ? `Antrean padat: penalti kepuasan -${Math.round(
+                    facility.congestionPenaltyPct * 100
+                  )}% & durasi +10%.`
+                : 'Antrean padat: kapasitas terlampaui, durasi antrean +10%.'}
             </p>
           )}
         </div>
@@ -182,8 +214,32 @@ export const FacilityInspectPanel: React.FC<FacilityInspectPanelProps> = ({
         </div>
       )}
 
-      {/* Tombol Upgrade & Estimasi Balik Modal (ROI) */}
+      {/* Tombol Upgrade, Pratinjau Bentuk & Fitur Level Berikutnya */}
       <div className="mt-4 pt-3 border-t border-slate-200">
+        <div className="mb-2.5 bg-slate-50 border border-slate-200/80 rounded-2xl p-2.5">
+          <div className="flex items-center gap-2.5">
+            {nextSpritePath && (
+              <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 shrink-0">
+                <img
+                  src={resolveAssetUrl(nextSpritePath)}
+                  alt={`Preview Level ${roiAnalysis.targetLevel}`}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <span className="block text-[11px] font-bold text-slate-800">
+                Fitur {nextUpgradeSummary.tierTitle}
+              </span>
+              <ul className="mt-0.5 space-y-0.5 text-[10px] text-slate-600 leading-snug">
+                {nextUpgradeSummary.perks.map((perk) => (
+                  <li key={perk}>• {perk}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
         <button
           type="button"
           disabled={!canAffordUpgrade}

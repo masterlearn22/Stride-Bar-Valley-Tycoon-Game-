@@ -4,6 +4,7 @@
 // serta seluruh komponen HUD dan modal.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveAssetUrl, UI_ASSET_PATHS } from './config/assetsConfig';
 import { ECONOMY_CONFIG } from './config/economyConfig';
 import { FacilityFootprintPreset, GRID_CONFIG } from './config/gridConfig';
 import {
@@ -25,6 +26,7 @@ import {
   isoScreenToGrid,
   renderValleyIsometricFrame,
 } from './renderer/canvasRenderer';
+import { VisitorMotionController } from './renderer/visitorAnimator';
 import {
   clearLocalGameSave,
   loadGameStateLocally,
@@ -39,6 +41,22 @@ import { TopHudBar } from './ui/TopHudBar';
 import { WarehouseModal } from './ui/WarehouseModal';
 import { WeekendEventModal } from './ui/WeekendEventModal';
 import { upgradeWarehouseStorage } from './engine/productionSystem';
+
+function createStarterCamera(zoom?: number): IsoCamera {
+  const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
+  const targetZoom = zoom ?? (winW < 680 ? 0.65 : 0.85);
+  const halfW = (GRID_CONFIG.isometricTile.tileWidthPx * targetZoom) / 2;
+  const halfH = (GRID_CONFIG.isometricTile.tileHeightPx * targetZoom) / 2;
+  // Pusatkan kamera pada area awal sekitar (col: 62, row: 114)
+  const focusCol = GRID_CONFIG.initialLayout.mainSpinePathCol;
+  const focusRow = GRID_CONFIG.initialLayout.crossAvenuePathRow + 2;
+  return {
+    originX: Math.round(winW / 2 - (focusCol - focusRow) * halfW),
+    originY: Math.round(winH * 0.48 - (focusCol + focusRow) * halfH),
+    zoom: targetZoom,
+  };
+}
 
 export const App: React.FC = () => {
   const [gameState, setGameState] = useState<GameState>(() =>
@@ -68,12 +86,16 @@ export const App: React.FC = () => {
   const detailedEventRef = useRef<ActiveWeekendEventDetailed | null>(
     detailedEvent
   );
-  const hoverCoordRef = useRef<GridCoord | null>(null);
-  const cameraRef = useRef<IsoCamera>({
-    originX: typeof window !== 'undefined' ? Math.round(window.innerWidth / 2) : 640,
-    originY: 96,
-    zoom: typeof window !== 'undefined' && window.innerWidth < 680 ? 0.75 : 1.0,
+  const visitorMotionRef = useRef<VisitorMotionController>(
+    new VisitorMotionController()
+  );
+  const tickClockRef = useRef({
+    lastTickAtMs: typeof performance !== 'undefined' ? performance.now() : 0,
+    intervalMs: 1000,
+    frozenAlpha: 0,
   });
+  const hoverCoordRef = useRef<GridCoord | null>(null);
+  const cameraRef = useRef<IsoCamera>(createStarterCamera());
   const dragRef = useRef({
     active: false,
     moved: false,
@@ -103,6 +125,8 @@ export const App: React.FC = () => {
       if (cancelled || !saved) return;
       const { state: withOffline, offlineReport } =
         applyOfflineProgressToLoadedState(saved, Date.now());
+      visitorMotionRef.current.reset();
+      stateRef.current = withOffline;
       setGameState(withOffline);
       if (offlineReport && Math.abs(offlineReport.netCashEarned) >= 1) {
         const sign = offlineReport.netCashEarned >= 0 ? '+' : '';
@@ -123,12 +147,25 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (gameState.simSpeed === 0) return;
     const intervalMs = gameState.simSpeed === 2 ? 500 : 1000;
+    tickClockRef.current.intervalMs = intervalMs;
+    tickClockRef.current.lastTickAtMs = performance.now();
 
     const id = window.setInterval(() => {
+      const prevVisitors = stateRef.current.visitors;
       const outcome = runSingleSimulationTick(
         stateRef.current,
         detailedEventRef.current
       );
+      stateRef.current = outcome.state;
+      detailedEventRef.current = outcome.activeDetailedEvent;
+      visitorMotionRef.current.onSimulationTick(
+        prevVisitors,
+        outcome.state.visitors,
+        outcome.state.facilities
+      );
+      tickClockRef.current.lastTickAtMs = performance.now();
+      tickClockRef.current.frozenAlpha = 0;
+
       setGameState(outcome.state);
       setDetailedEvent(outcome.activeDetailedEvent);
 
@@ -162,7 +199,34 @@ export const App: React.FC = () => {
     window.addEventListener('resize', syncCanvasSize);
 
     let rafId = 0;
-    const renderLoop = () => {
+    let prevFrameMs = performance.now();
+    const renderLoop = (nowMs: number) => {
+      const frameDtSec = Math.min(0.05, Math.max(0, (nowMs - prevFrameMs) / 1000));
+      prevFrameMs = nowMs;
+
+      const isPaused = stateRef.current.simSpeed === 0;
+      const tickAlpha = isPaused
+        ? tickClockRef.current.frozenAlpha
+        : Math.min(
+            1,
+            Math.max(
+              0,
+              (nowMs - tickClockRef.current.lastTickAtMs) /
+                Math.max(100, tickClockRef.current.intervalMs)
+            )
+          );
+      if (!isPaused) {
+        tickClockRef.current.frozenAlpha = tickAlpha;
+      }
+
+      const visitorPoses = visitorMotionRef.current.computeRenderPoses(
+        stateRef.current.visitors,
+        stateRef.current.facilities,
+        tickAlpha,
+        frameDtSec,
+        isPaused
+      );
+
       const buildGhost =
         selectedBuildPreset || isPathBuildMode
           ? {
@@ -178,6 +242,7 @@ export const App: React.FC = () => {
           grid: stateRef.current.grid,
           facilities: stateRef.current.facilities,
           visitors: stateRef.current.visitors,
+          visitorPoses,
           camera: cameraRef.current,
           selectedFacilityId,
           buildGhost,
@@ -279,9 +344,42 @@ export const App: React.FC = () => {
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const delta = e.deltaY < 0 ? 0.1 : -0.1;
+    const prevCam = cameraRef.current;
+    const nextZoom = Math.min(
+      1.6,
+      Math.max(0.25, Number((prevCam.zoom + delta).toFixed(2)))
+    );
+    if (nextZoom === prevCam.zoom) return;
+
+    // Zoom berpusat pada posisi kursor agar peta 125x125 mudah dijelajahi
+    const rect = e.currentTarget.getBoundingClientRect();
+    const cursorX = e.clientX - rect.left;
+    const cursorY = e.clientY - rect.top;
+    const scaleRatio = nextZoom / prevCam.zoom;
+
     cameraRef.current = {
-      ...cameraRef.current,
-      zoom: Math.min(1.6, Math.max(0.5, Number((cameraRef.current.zoom + delta).toFixed(2)))),
+      originX: cursorX - (cursorX - prevCam.originX) * scaleRatio,
+      originY: cursorY - (cursorY - prevCam.originY) * scaleRatio,
+      zoom: nextZoom,
+    };
+  };
+
+  const adjustZoomByStep = (delta: number) => {
+    const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
+    const prevCam = cameraRef.current;
+    const nextZoom = Math.min(
+      1.6,
+      Math.max(0.25, Number((prevCam.zoom + delta).toFixed(2)))
+    );
+    if (nextZoom === prevCam.zoom) return;
+    const cx = winW / 2;
+    const cy = winH / 2;
+    const ratio = nextZoom / prevCam.zoom;
+    cameraRef.current = {
+      originX: cx - (cx - prevCam.originX) * ratio,
+      originY: cy - (cy - prevCam.originY) * ratio,
+      zoom: nextZoom,
     };
   };
 
@@ -303,6 +401,8 @@ export const App: React.FC = () => {
       }
     }
 
+    visitorMotionRef.current.reset();
+    stateRef.current = curState;
     setGameState(curState);
     setDetailedEvent(curEvent);
     saveGameStateLocally(curState);
@@ -365,22 +465,34 @@ export const App: React.FC = () => {
           onOpenWeekendEventPicker={() => setEventModalMode('PICK_EVENT')}
         />
 
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2 px-3">
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2 px-3 select-none">
           <button
             type="button"
             onClick={() => setIsWarehouseOpen(true)}
-            className="bg-white/95 border border-slate-200 hover:bg-slate-50 rounded-2xl px-3.5 py-1.5 text-xs font-semibold text-slate-800 tabular-nums"
+            className="flex items-center gap-1.5 bg-white/95 border border-slate-200 hover:bg-slate-50 rounded-2xl px-3.5 py-1.5 text-xs font-semibold text-slate-800 tabular-nums"
           >
-            Gudang ({gameState.warehouse.totalStoredUnits}/
-            {gameState.warehouse.storageCap})
+            <img
+              src={resolveAssetUrl(UI_ASSET_PATHS.iconWarehouse)}
+              alt=""
+              className="w-4 h-4 object-contain shrink-0"
+            />
+            <span>
+              Gudang ({gameState.warehouse.totalStoredUnits}/
+              {gameState.warehouse.storageCap})
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsFinanceOpen(true)}
-            className="bg-white/95 border border-slate-200 hover:bg-slate-50 rounded-2xl px-3.5 py-1.5 text-xs font-semibold text-slate-800"
+            className="flex items-center gap-1.5 bg-white/95 border border-slate-200 hover:bg-slate-50 rounded-2xl px-3.5 py-1.5 text-xs font-semibold text-slate-800"
           >
-            Laporan Keuangan
+            <img
+              src={resolveAssetUrl(UI_ASSET_PATHS.iconFinance)}
+              alt=""
+              className="w-4 h-4 object-contain shrink-0"
+            />
+            <span>Laporan Keuangan</span>
           </button>
 
           <button
@@ -389,24 +501,73 @@ export const App: React.FC = () => {
               setSelectedBuildPreset(null);
               setIsPathBuildMode((prev) => !prev);
             }}
-            className={`rounded-2xl px-3.5 py-1.5 text-xs font-semibold border transition-colors ${
+            style={
+              isPathBuildMode
+                ? {
+                    backgroundImage: `url(${resolveAssetUrl(UI_ASSET_PATHS.btnPillGreen)})`,
+                    backgroundSize: '100% 100%',
+                  }
+                : undefined
+            }
+            className={`flex items-center gap-1.5 rounded-2xl px-3.5 py-1.5 text-xs font-semibold border transition-colors ${
               isPathBuildMode
                 ? 'bg-emerald-600 border-emerald-700 text-white'
                 : 'bg-white/95 border-slate-200 hover:bg-slate-50 text-slate-800'
             }`}
           >
-            {isPathBuildMode
-              ? 'Selesai Bangun Jalan'
-              : `Bangun Jalan (${GRID_CONFIG.pathBuildCost} koin)`}
+            <img
+              src={resolveAssetUrl(UI_ASSET_PATHS.iconRoad)}
+              alt=""
+              className="w-4 h-4 object-contain shrink-0"
+            />
+            <span>
+              {isPathBuildMode
+                ? 'Selesai Bangun Jalan'
+                : `Bangun Jalan (${GRID_CONFIG.pathBuildCost} koin)`}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={handleFastForwardOneDay}
-            className="bg-white/95 border border-slate-200 hover:bg-slate-50 rounded-2xl px-3.5 py-1.5 text-xs font-semibold text-slate-800"
+            className="flex items-center gap-1.5 bg-white/95 border border-slate-200 hover:bg-slate-50 rounded-2xl px-3.5 py-1.5 text-xs font-semibold text-slate-800"
           >
-            +1 Hari Cepat
+            <img
+              src={resolveAssetUrl(UI_ASSET_PATHS.iconFastForward)}
+              alt=""
+              className="w-4 h-4 object-contain shrink-0"
+            />
+            <span>+1 Hari Cepat</span>
           </button>
+
+          <div className="flex items-center bg-white/95 border border-slate-200 rounded-2xl p-0.5 text-xs font-semibold text-slate-700">
+            <button
+              type="button"
+              onClick={() => adjustZoomByStep(-0.15)}
+              className="px-2 py-1 rounded-xl hover:bg-slate-100"
+              title="Zoom Out (lihat peta 125x125)"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                cameraRef.current = createStarterCamera();
+              }}
+              className="px-2 py-1 rounded-xl hover:bg-slate-100"
+              title="Pusatkan ke Gerbang Lembah"
+            >
+              Fokus
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustZoomByStep(0.15)}
+              className="px-2 py-1 rounded-xl hover:bg-slate-100"
+              title="Zoom In"
+            >
+              +
+            </button>
+          </div>
         </div>
       </div>
 
@@ -420,9 +581,12 @@ export const App: React.FC = () => {
             onUpgradeFacility={(facId) => {
               const res = upgradeFacilityAction(gameState, facId);
               if (res.success) {
+                const upgraded = res.state.facilities[facId];
                 setGameState(res.state);
                 saveGameStateLocally(res.state);
-                showToast('Fasilitas berhasil di-upgrade!');
+                showToast(
+                  `Fasilitas naik ke Level ${upgraded?.level ?? 2}! Bentuk & fitur meningkat.`
+                );
               }
             }}
             onChangeTicketPrice={(facId, price) => {
@@ -445,7 +609,7 @@ export const App: React.FC = () => {
                   showToast(`Bangunan dibongkar (+${res.refund} koin).`);
                 }
               }}
-              className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-2xl px-3.5 py-1.5 text-xs font-semibold"
+              className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-2xl px-3.5 py-1.5 text-xs font-semibold select-none"
             >
               Bongkar Bangunan (Refund 50%)
             </button>
@@ -455,7 +619,7 @@ export const App: React.FC = () => {
 
       {/* Toast Feedback */}
       {toastMessage && (
-        <div className="fixed bottom-48 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-2xl pointer-events-none">
+        <div className="fixed bottom-48 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-2xl pointer-events-none select-none">
           {toastMessage}
         </div>
       )}
@@ -512,6 +676,8 @@ export const App: React.FC = () => {
           onResetValley={async () => {
             await clearLocalGameSave();
             const fresh = createInitialGameState();
+            visitorMotionRef.current.reset();
+            stateRef.current = fresh;
             setGameState(fresh);
             setDetailedEvent(null);
             setSelectedFacilityId(null);

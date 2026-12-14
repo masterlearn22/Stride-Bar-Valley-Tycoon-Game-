@@ -3,6 +3,11 @@
 // upgrade kapasitas gudang, serta tombol uji simulasi offline +1 jam dan reset permainan.
 
 import React from 'react';
+import {
+  ITEM_ICON_PATHS,
+  resolveAssetUrl,
+  UI_ASSET_PATHS,
+} from '../config/assetsConfig';
 import { NUTRITION_CONFIG } from '../config/nutritionConfig';
 import { getWarehouseUpgradeCost } from '../engine/productionSystem';
 import { WarehouseState } from '../types/gameTypes';
@@ -39,13 +44,22 @@ export const WarehouseModal: React.FC<WarehouseModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 select-none">
       <div className="w-full max-w-xl max-h-[88dvh] overflow-y-auto bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-xl bg-slate-100 text-slate-600">
-              Rantai Pasok &amp; Penyimpanan Lokal
-            </span>
-            <h2 className="mt-1 text-lg font-bold text-slate-900">
-              Gudang Agrikultur &amp; Dapur Nutrisi
-            </h2>
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200/80 flex items-center justify-center p-1.5 shrink-0">
+              <img
+                src={resolveAssetUrl(UI_ASSET_PATHS.iconWarehouse)}
+                alt=""
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div>
+              <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-xl bg-slate-100 text-slate-600">
+                Rantai Pasok &amp; Penyimpanan Lokal
+              </span>
+              <h2 className="mt-1 text-lg font-bold text-slate-900">
+                Gudang Agrikultur &amp; Dapur Nutrisi
+              </h2>
+            </div>
           </div>
           <button
             type="button"
@@ -107,10 +121,17 @@ export const WarehouseModal: React.FC<WarehouseModalProps> = ({
                   key={meta.itemId}
                   className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 tabular-nums"
                 >
-                  <span className="block text-xs font-semibold text-slate-800">
-                    {meta.displayName}
-                  </span>
-                  <strong className="block text-base font-bold text-slate-900 mt-1">
+                  <div className="flex items-center gap-2">
+                    <img
+                      src={resolveAssetUrl(ITEM_ICON_PATHS[meta.itemId])}
+                      alt={meta.displayName}
+                      className="w-8 h-8 object-contain shrink-0"
+                    />
+                    <span className="block text-xs font-semibold text-slate-800 leading-tight">
+                      {meta.displayName}
+                    </span>
+                  </div>
+                  <strong className="block text-base font-bold text-slate-900 mt-1.5">
                     {slot.quantity} unit
                   </strong>
                   <span className="block text-[10px] text-slate-500 mt-0.5">
@@ -135,11 +156,18 @@ export const WarehouseModal: React.FC<WarehouseModalProps> = ({
                   key={meta.itemId}
                   className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 tabular-nums"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-800">
-                      {meta.displayName}
-                    </span>
-                    <span className="text-[11px] font-semibold text-emerald-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <img
+                        src={resolveAssetUrl(ITEM_ICON_PATHS[meta.itemId])}
+                        alt={meta.displayName}
+                        className="w-8 h-8 object-contain shrink-0"
+                      />
+                      <span className="text-xs font-semibold text-slate-800 leading-tight">
+                        {meta.displayName}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-emerald-700 shrink-0">
                       {meta.unitSellPrice} koin
                     </span>
                   </div>

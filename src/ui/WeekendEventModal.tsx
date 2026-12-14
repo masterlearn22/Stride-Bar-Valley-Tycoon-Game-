@@ -5,6 +5,11 @@
 //    serta bonus reputasi yang diraih.
 
 import React from 'react';
+import {
+  EVENT_BANNER_PATHS,
+  resolveAssetUrl,
+  UI_ASSET_PATHS,
+} from '../config/assetsConfig';
 import { EVENTS_CONFIG } from '../config/eventsConfig';
 import { WeekendEventSummaryReport } from '../engine/eventManager';
 import { WeekendEventId } from '../types/gameTypes';
@@ -32,18 +37,27 @@ export const WeekendEventModal: React.FC<WeekendEventModalProps> = ({
         {mode === 'PICK_EVENT' ? (
           <>
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-xl bg-amber-100 text-amber-800">
-                  Acara Komunitas Hari ke-{dayNumber}
-                </span>
-                <h2 className="mt-1.5 text-lg font-bold text-slate-900">
-                  Pilih Weekend Event Lembah
-                </h2>
-                <p className="mt-1 text-xs text-slate-600">
-                  Selama 120 detik acara berlangsung, arus kedatangan pengunjung
-                  meningkat 2.5x lipat. Pastikan kapasitas alat dan stok dapur
-                  mencukupi!
-                </p>
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-center p-1.5 shrink-0 mt-0.5">
+                  <img
+                    src={resolveAssetUrl(UI_ASSET_PATHS.iconEvent)}
+                    alt=""
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div>
+                  <span className="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-xl bg-amber-100 text-amber-800">
+                    Acara Komunitas Hari ke-{dayNumber}
+                  </span>
+                  <h2 className="mt-1.5 text-lg font-bold text-slate-900">
+                    Pilih Weekend Event Lembah
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Selama 120 detik acara berlangsung, arus kedatangan pengunjung
+                    meningkat 2.5x lipat. Pastikan kapasitas alat dan stok dapur
+                    mencukupi!
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -58,35 +72,42 @@ export const WeekendEventModal: React.FC<WeekendEventModalProps> = ({
               {eventOptions.map((ev) => (
                 <div
                   key={ev.eventId}
-                  className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden"
                 >
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {ev.title}
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      {ev.description}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
-                      <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
-                        Kedatangan {ev.arrivalMultiplier}x
-                      </span>
-                      <span className="px-2 py-0.5 rounded-lg bg-slate-200 text-slate-700">
-                        Durasi {ev.durationSec} detik
-                      </span>
-                      <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">
-                        Maks +{ev.maxReputationBonus} Reputasi
-                      </span>
+                  <img
+                    src={resolveAssetUrl(EVENT_BANNER_PATHS[ev.eventId])}
+                    alt={ev.title}
+                    className="w-full h-28 object-cover border-b border-slate-200"
+                  />
+                  <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {ev.title}
+                      </h3>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {ev.description}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">
+                          Kedatangan {ev.arrivalMultiplier}x
+                        </span>
+                        <span className="px-2 py-0.5 rounded-lg bg-slate-200 text-slate-700">
+                          Durasi {ev.durationSec} detik
+                        </span>
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">
+                          Maks +{ev.maxReputationBonus} Reputasi
+                        </span>
+                      </div>
                     </div>
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onStartEvent(ev.eventId)}
-                    className="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-2xl transition-colors"
-                  >
-                    Mulai Acara
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onStartEvent(ev.eventId)}
+                      className="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-2xl transition-colors"
+                    >
+                      Mulai Acara
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -94,13 +115,22 @@ export const WeekendEventModal: React.FC<WeekendEventModalProps> = ({
         ) : (
           summaryReport && (
             <>
-              <div>
-                <span className="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-xl bg-emerald-100 text-emerald-800">
-                  Ringkasan Acara Selesai
-                </span>
-                <h2 className="mt-1.5 text-lg font-bold text-slate-900">
-                  {summaryReport.eventTitle}
-                </h2>
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center p-1.5 shrink-0">
+                  <img
+                    src={resolveAssetUrl(UI_ASSET_PATHS.iconEvent)}
+                    alt=""
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div>
+                  <span className="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-xl bg-emerald-100 text-emerald-800">
+                    Ringkasan Acara Selesai
+                  </span>
+                  <h2 className="mt-1.5 text-lg font-bold text-slate-900">
+                    {summaryReport.eventTitle}
+                  </h2>
+                </div>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">

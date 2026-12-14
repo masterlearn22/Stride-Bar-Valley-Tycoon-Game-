@@ -4,6 +4,7 @@
 // Pengunjung Aktif, Skor Estetika Lingkungan, Hari ke-N beserta Jam Game, dan pemicu Weekend Event.
 
 import React from 'react';
+import { resolveAssetUrl, UI_ASSET_PATHS } from '../config/assetsConfig';
 import { ECONOMY_CONFIG } from '../config/economyConfig';
 import { ActiveWeekendEvent, SimSpeed } from '../types/gameTypes';
 
@@ -60,7 +61,12 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 bg-white/95 border border-slate-200 rounded-3xl px-4 py-2.5 pointer-events-auto">
         {/* Kiri: Saldo Kas & Arus Kas Bersih */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 bg-slate-100 border border-slate-200/80 rounded-2xl px-3.5 py-1.5">
+          <div className="flex items-center gap-2 bg-slate-100 border border-slate-200/80 rounded-2xl px-3 py-1.5">
+            <img
+              src={resolveAssetUrl(UI_ASSET_PATHS.iconCoin)}
+              alt=""
+              className="w-5 h-5 object-contain shrink-0"
+            />
             <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
               Kas
             </span>
@@ -83,15 +89,25 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
 
         {/* Tengah: Pengunjung Aktif & Skor Estetika Lingkungan */}
         <div className="flex items-center gap-2">
-          <div className="bg-slate-100 border border-slate-200/80 rounded-2xl px-3 py-1.5 text-xs text-slate-700">
-            <span className="text-slate-500 mr-1.5">Pengunjung:</span>
+          <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200/80 rounded-2xl px-3 py-1.5 text-xs text-slate-700">
+            <img
+              src={resolveAssetUrl(UI_ASSET_PATHS.iconVisitor)}
+              alt=""
+              className="w-4 h-4 object-contain shrink-0"
+            />
+            <span className="text-slate-500">Pengunjung:</span>
             <strong className="font-bold text-slate-900 tabular-nums">
               {activeVisitorCount}
             </strong>
           </div>
 
-          <div className="bg-teal-50 border border-teal-200/80 rounded-2xl px-3 py-1.5 text-xs text-teal-800">
-            <span className="text-teal-600 mr-1.5">Estetika:</span>
+          <div className="flex items-center gap-1.5 bg-teal-50 border border-teal-200/80 rounded-2xl px-3 py-1.5 text-xs text-teal-800">
+            <img
+              src={resolveAssetUrl(UI_ASSET_PATHS.iconAesthetic)}
+              alt=""
+              className="w-4 h-4 object-contain shrink-0"
+            />
+            <span className="text-teal-600">Estetika:</span>
             <strong className="font-bold tabular-nums">
               {Math.round(aestheticScore)}/100
             </strong>
@@ -101,17 +117,33 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
         {/* Kanan: Pemicu Weekend Event, Hari & Jam Game, serta Kontrol Kecepatan */}
         <div className="flex items-center gap-2">
           {activeEvent ? (
-            <div className="bg-amber-100 border border-amber-300 text-amber-900 rounded-2xl px-3 py-1.5 text-xs font-semibold tabular-nums">
-              Event 2.5x Aktif • {Math.ceil(activeEvent.remainingSec)}d
+            <div className="flex items-center gap-1.5 bg-amber-100 border border-amber-300 text-amber-900 rounded-2xl px-3 py-1.5 text-xs font-semibold tabular-nums">
+              <img
+                src={resolveAssetUrl(UI_ASSET_PATHS.iconEvent)}
+                alt=""
+                className="w-4 h-4 object-contain shrink-0"
+              />
+              <span>
+                Event 2.5x Aktif • {Math.ceil(activeEvent.remainingSec)}d
+              </span>
             </div>
           ) : (
             weekendEventReady && (
               <button
                 type="button"
                 onClick={onOpenWeekendEventPicker}
-                className="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white rounded-2xl px-3.5 py-1.5 text-xs font-semibold transition-colors"
+                style={{
+                  backgroundImage: `url(${resolveAssetUrl(UI_ASSET_PATHS.btnPillAmber)})`,
+                  backgroundSize: '100% 100%',
+                }}
+                className="flex items-center gap-1.5 bg-amber-500 hover:brightness-105 active:brightness-95 text-white rounded-2xl px-4 py-1.5 text-xs font-bold transition-all shadow-sm"
               >
-                Mulai Weekend Event!
+                <img
+                  src={resolveAssetUrl(UI_ASSET_PATHS.iconEvent)}
+                  alt=""
+                  className="w-4 h-4 object-contain shrink-0"
+                />
+                <span>Mulai Weekend Event!</span>
               </button>
             )
           )}
