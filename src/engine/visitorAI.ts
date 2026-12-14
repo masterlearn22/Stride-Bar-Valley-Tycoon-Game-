@@ -335,10 +335,20 @@ function tryEnterWorkoutSlot(
       0.1,
       agent.satisfactionScore - throughput.satisfactionPenaltyPct
     );
+  } else if (facility.level > 1) {
+    agent.satisfactionScore = Math.min(
+      1.5,
+      agent.satisfactionScore + Math.min(0.15, 0.04 * (facility.level - 1))
+    );
   }
 
+  const levelSpeedFactor =
+    1 + Math.min(0.45, 0.12 * Math.max(0, facility.level - 1));
   agent.state = 'WORKOUT';
-  agent.remainingActivitySec = throughput.effectiveDurationSec;
+  agent.remainingActivitySec = Math.max(
+    4,
+    throughput.effectiveDurationSec / levelSpeedFactor
+  );
   return true;
 }
 
@@ -542,9 +552,13 @@ export function tickVisitorAgents(
               serviceFac.todayVisitorsServed += 1;
               revenueEarnedByZone.NUTRITION += purchase.pricePaid;
 
+              const levelSpeedFactor =
+                1 + Math.min(0.45, 0.12 * Math.max(0, serviceFac.level - 1));
               agent.state = 'CONSUMING';
-              agent.remainingActivitySec =
-                nutritionCfg.visitorFSM.defaultConsumeDurationSec;
+              agent.remainingActivitySec = Math.max(
+                2,
+                nutritionCfg.visitorFSM.defaultConsumeDurationSec / levelSpeedFactor
+              );
             } else {
               agent.disappointmentReasons.push('Stok menu nutrisi di dapur habis');
               agent.satisfactionScore = Math.max(
@@ -596,9 +610,13 @@ export function tickVisitorAgents(
               serviceFac.todayVisitorsServed += 1;
               revenueEarnedByZone.RECOVERY += serviceFac.ticketPrice;
 
+              const levelSpeedFactor =
+                1 + Math.min(0.45, 0.12 * Math.max(0, serviceFac.level - 1));
               agent.state = 'CONSUMING';
-              agent.remainingActivitySec =
-                nutritionCfg.visitorFSM.defaultRecoveryDurationSec;
+              agent.remainingActivitySec = Math.max(
+                3,
+                nutritionCfg.visitorFSM.defaultRecoveryDurationSec / levelSpeedFactor
+              );
             } else {
               agent.disappointmentReasons.push(
                 'Area pemulihan penuh atau tidak terjangkau anggaran'

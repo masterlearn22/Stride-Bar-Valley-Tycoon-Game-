@@ -28,8 +28,8 @@ export interface FacilityFootprintPreset {
 
 export interface GridSystemConfig {
   dimensions: {
-    width: number;  // 24 tile
-    height: number; // 24 tile
+    width: number;  // 125 tile
+    height: number; // 125 tile
   };
   isometricTile: {
     tileWidthPx: number;
@@ -37,6 +37,7 @@ export interface GridSystemConfig {
   };
   initialLayout: {
     northRiverBandRows: number;
+    eastRiverBandCols: number;
     mainSpinePathCol: number;
     crossAvenuePathRow: number;
     entryGate: GridCoord;
@@ -77,19 +78,20 @@ export interface GridSystemConfig {
 
 export const GRID_CONFIG: Readonly<GridSystemConfig> = {
   dimensions: {
-    width: 24,
-    height: 24,
+    width: 125,
+    height: 125,
   },
   isometricTile: {
     tileWidthPx: 64,
     tileHeightPx: 32,
   },
   initialLayout: {
-    northRiverBandRows: 2,
-    mainSpinePathCol: 11,
-    crossAvenuePathRow: 12,
-    entryGate: { col: 11, row: 23 },
-    exitGate: { col: 11, row: 23 },
+    northRiverBandRows: 3,
+    eastRiverBandCols: 4,
+    mainSpinePathCol: 62,
+    crossAvenuePathRow: 112,
+    entryGate: { col: 62, row: 124 },
+    exitGate: { col: 62, row: 124 },
   },
   pathBuildCost: 5,
   spatialSynergy: {
@@ -198,6 +200,36 @@ export const GRID_CONFIG: Readonly<GridSystemConfig> = {
       baseRating: 22,
       elevationPx: 26,
       roofColor: '#312e81',
+      defaultCropId: null,
+    },
+    GYM_CENTER: {
+      definitionId: 'GYM_CENTER',
+      displayName: 'Gym & Fitness Center',
+      description: 'Gedung gym indoor 6x6 lengkap dengan squat rack, bench press, & dumbbell.',
+      zone: 'STRENGTH',
+      footprint: { width: 6, height: 6 },
+      baseCost: 720,
+      baseCapacity: 18,
+      baseTicketPrice: 22,
+      dailyUpkeep: 58,
+      baseRating: 28,
+      elevationPx: 44,
+      roofColor: '#4338ca',
+      defaultCropId: null,
+    },
+    CALISTHENICS_PARK: {
+      definitionId: 'CALISTHENICS_PARK',
+      displayName: 'Taman Olahraga Calisthenics',
+      description: 'Taman kalistenik luas 8x8 dengan rig multi-zona, monkey bar, & area kardio.',
+      zone: 'STRENGTH',
+      footprint: { width: 8, height: 8 },
+      baseCost: 1150,
+      baseCapacity: 28,
+      baseTicketPrice: 20,
+      dailyUpkeep: 76,
+      baseRating: 36,
+      elevationPx: 32,
+      roofColor: '#3730a3',
       defaultCropId: null,
     },
 

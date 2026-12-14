@@ -31,11 +31,13 @@ let facilitySeq = 100;
 export function computeGlobalAestheticScore(
   facilities: Record<string, FacilityInstance>
 ): number {
-  let decorCount = 0;
+  let decorScore = 0;
   let penaltyCount = 0;
 
   for (const fac of Object.values(facilities)) {
-    if (fac.zone === 'DECORATION') decorCount += 1;
+    if (fac.zone === 'DECORATION') {
+      decorScore += 4 + Math.max(0, fac.level - 1) * 3;
+    }
     if (
       fac.spatialSynergy.aestheticPenaltyPct < 0 &&
       (fac.zone === 'NUTRITION' || fac.zone === 'RECOVERY')
@@ -44,17 +46,71 @@ export function computeGlobalAestheticScore(
     }
   }
 
-  return Math.min(100, Math.max(15, 64 + decorCount * 4 - penaltyCount * 10));
+  return Math.min(100, Math.max(15, 64 + decorScore - penaltyCount * 10));
+}
+
+export interface FacilityUpgradeFeatureSummary {
+  tierTitle: string;
+  perks: string[];
+}
+
+export function getFacilityUpgradeFeatureSummary(
+  preset: FacilityFootprintPreset,
+  targetLevel: number
+): FacilityUpgradeFeatureSummary {
+  const tierTitle =
+    targetLevel <= 1
+      ? 'Standar (Lv 1)'
+      : targetLevel === 2
+        ? 'Profesional (Lv 2)'
+        : `Elite Lembah (Lv ${targetLevel})`;
+
+  const perks: string[] = [];
+  if (preset.baseCapacity > 0) {
+    const prevCap = calculateDiscreteSlotCapacity(
+      preset.baseCapacity,
+      Math.max(1, targetLevel - 1)
+    );
+    const nextCap = calculateDiscreteSlotCapacity(preset.baseCapacity, targetLevel);
+    perks.push(`Kapasitas +${Math.max(1, nextCap - prevCap)} slot (total ${nextCap} slot)`);
+  }
+
+  const nextRating = Math.round(preset.baseRating * (1 + 0.25 * (targetLevel - 1)));
+  perks.push(`Daya tarik pengunjung naik ke Rating ${nextRating}`);
+
+  if (
+    preset.zone === 'CARDIO' ||
+    preset.zone === 'STRENGTH' ||
+    preset.zone === 'RECOVERY'
+  ) {
+    const speedPct = Math.round(Math.min(45, 12 * (targetLevel - 1)));
+    perks.push(`Durasi layanan ${speedPct}% lebih cepat & kepuasan ekstra`);
+  } else if (preset.zone === 'AGRICULTURE') {
+    const speedPct = Math.round(Math.min(60, 20 * (targetLevel - 1)));
+    const bonusYield = Math.min(2, targetLevel - 1);
+    perks.push(`Panen ${speedPct}% lebih cepat & hasil +${bonusYield} unit/siklus`);
+  } else if (preset.zone === 'NUTRITION') {
+    const speedPct = Math.round(Math.min(60, 20 * (targetLevel - 1)));
+    perks.push(`Kecepatan racik menu +${speedPct}% & kepuasan ekstra`);
+  } else if (preset.zone === 'DECORATION') {
+    perks.push('Estetika taman +3 poin & tampilan bunga/air mancur baru');
+  }
+
+  if (targetLevel <= 3) {
+    perks.push(`Bentuk & tampilan bangunan berubah ke Model Level ${targetLevel}`);
+  }
+
+  return { tierTitle, perks };
 }
 
 /**
- * Membuat GameState awal yang langsung hidup (dilengkapi lintasan lari, pull-up bar,
- * kebun pisang & kelapa, dapur smoothie bersinergi +30%, dan bangku tepi sungai +15%).
+ * Membuat GameState awal pada peta 125x125 yang langsung hidup di zona gerbang selatan-tengah
+ * (dilengkapi lintasan lari, pull-up bar, kebun pisang & kelapa, dapur smoothie bersinergi +30%,
+ * serta bangku pemulihan bersinergi +15% di samping taman rindang).
  */
 export function createInitialGameState(): GameState {
-  let grid = createInitialValleyGrid(GRID_CONFIG);
-  // Tambahkan 1 tile sambungan jalan ke tepi sungai utara agar Recovery Bench tepi sungai terhubung A*
-  grid = placePathTile(grid, { col: 11, row: 2 }, GRID_CONFIG).grid;
+  const grid = createInitialValleyGrid(GRID_CONFIG);
+  let workingGrid = grid;
 
   let facilities: Record<string, FacilityInstance> = {};
 
@@ -66,7 +122,7 @@ export function createInitialGameState(): GameState {
     const preset = GRID_CONFIG.sampleFacilities[presetKey];
     if (!preset) return;
     const res = placeFacilityOnGrid(
-      grid,
+      workingGrid,
       facilities,
       {
         id,
@@ -82,7 +138,7 @@ export function createInitialGameState(): GameState {
       GRID_CONFIG
     );
     if (res.validation.isValid && res.placedFacility) {
-      grid = res.grid;
+      workingGrid = res.grid;
       facilities = res.facilities;
       if (preset.defaultCropId) {
         facilities[id] = {
@@ -93,13 +149,13 @@ export function createInitialGameState(): GameState {
     }
   };
 
-  placeStarter('starter-track', 'DIRT_TRACK', { col: 6, row: 10 });
-  placeStarter('starter-pullup', 'PULL_UP_BAR', { col: 10, row: 15 });
-  placeStarter('starter-kitchen', 'SMOOTHIE_KITCHEN', { col: 12, row: 14 });
-  placeStarter('starter-banana', 'BANANA_COMPOST_FARM', { col: 4, row: 13 });
-  placeStarter('starter-coconut', 'COCONUT_GROVE', { col: 17, row: 13 });
-  placeStarter('starter-bench', 'RECOVERY_BENCH', { col: 10, row: 2 });
-  placeStarter('starter-tree-1', 'SHADE_TREE_PARK', { col: 12, row: 3 });
+  placeStarter('starter-track', 'DIRT_TRACK', { col: 57, row: 110 });
+  placeStarter('starter-pullup', 'PULL_UP_BAR', { col: 61, row: 115 });
+  placeStarter('starter-kitchen', 'SMOOTHIE_KITCHEN', { col: 63, row: 114 });
+  placeStarter('starter-banana', 'BANANA_COMPOST_FARM', { col: 54, row: 113 });
+  placeStarter('starter-coconut', 'COCONUT_GROVE', { col: 68, row: 113 });
+  placeStarter('starter-tree-1', 'SHADE_TREE_PARK', { col: 65, row: 111 });
+  placeStarter('starter-bench', 'RECOVERY_BENCH', { col: 66, row: 111 });
 
   const warehouse = createInitialWarehouse();
   warehouse.items.BANANA.quantity = 4;
@@ -119,7 +175,7 @@ export function createInitialGameState(): GameState {
       id: `starter-vis-${idx + 1}`,
       segment: seg,
       entryGateTile: entryGate,
-      grid,
+      grid: workingGrid,
       facilities,
     });
     if (spawned) {
@@ -128,13 +184,13 @@ export function createInitialGameState(): GameState {
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     lastSavedAt: Date.now(),
     tickCount: 0,
     dayNumber: 1,
     dayTickElapsed: 20,
     simSpeed: 1,
-    cash: 850,
+    cash: 1600,
     rollingNetCashPerMin: 16.5,
     reputationScore: 65,
     globalAestheticScore: computeGlobalAestheticScore(facilities),
@@ -142,7 +198,7 @@ export function createInitialGameState(): GameState {
     gridHeight: GRID_CONFIG.dimensions.height,
     entryGateTile: { ...entryGate },
     exitGateTile: { ...exitGate },
-    grid,
+    grid: workingGrid,
     facilities,
     visitors: initialVisitors,
     warehouse,
@@ -271,11 +327,24 @@ export function upgradeFacilityAction(
     preset.baseCapacity > 0
       ? calculateDiscreteSlotCapacity(preset.baseCapacity, nextLevel)
       : 0;
+  const nextRating = Math.round(
+    preset.baseRating * (1 + 0.25 * (nextLevel - 1))
+  );
+  const nextUpkeep = Math.round(
+    preset.dailyUpkeep * (1 + 0.15 * (nextLevel - 1))
+  );
 
   const updatedFacility: FacilityInstance = {
     ...fac,
     level: nextLevel,
     maxCapacity: nextCapacity,
+    rating: nextRating,
+    dailyUpkeep: nextUpkeep,
+  };
+
+  const nextFacilities = {
+    ...state.facilities,
+    [facilityId]: updatedFacility,
   };
 
   return {
@@ -283,10 +352,8 @@ export function upgradeFacilityAction(
     state: {
       ...state,
       cash: state.cash - cost,
-      facilities: {
-        ...state.facilities,
-        [facilityId]: updatedFacility,
-      },
+      facilities: nextFacilities,
+      globalAestheticScore: computeGlobalAestheticScore(nextFacilities),
     },
   };
 }

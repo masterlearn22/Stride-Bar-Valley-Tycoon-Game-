@@ -1,5 +1,5 @@
 // Target Path: src/engine/gridSystem.ts
-// Sistem manajemen peta grid 24x24, validasi penempatan bangunan multi-tile,
+// Sistem manajemen peta grid 125x125, validasi penempatan bangunan multi-tile,
 // dan perhitungan bonus/penalti ekonomi spasial (Location Economics) berbasis jarak Manhattan.
 // Murni TypeScript tanpa ketergantungan DOM/React agar deterministik dan mudah diuji.
 
@@ -173,32 +173,44 @@ export function minManhattanDistanceToTile(
 }
 
 // ==========================================
-// 2. INISIALISASI PETA LEMBAH 24x24
+// 2. INISIALISASI PETA LEMBAH 125x125
 // ==========================================
 
 /**
- * Membangun peta awal 24x24 dengan aliran sungai di tepi utara-timur, hamparan rumput asri,
- * dan jalan setapak awal yang siap ditempati bangunan.
+ * Membangun peta awal 125x125 dengan aliran sungai di tepi utara-timur, hamparan rumput asri,
+ * dan jalan setapak awal yang siap ditempati bangunan maupun ekspansi besar.
  */
 export function createInitialValleyGrid(
   config: Readonly<GridSystemConfig> = GRID_CONFIG
 ): GridTile[][] {
   const { width, height } = config.dimensions;
-  const { northRiverBandRows, mainSpinePathCol, crossAvenuePathRow } =
-    config.initialLayout;
+  const {
+    northRiverBandRows,
+    eastRiverBandCols,
+    mainSpinePathCol,
+    crossAvenuePathRow,
+  } = config.initialLayout;
 
   const grid: GridTile[][] = [];
 
   for (let row = 0; row < height; row++) {
     const rowTiles: GridTile[] = [];
     for (let col = 0; col < width; col++) {
-      // Sabuk sungai mengalir alami di tepi utara dan sedikit melengkung di sudut kanan atas
-      const isRiver =
-        row < northRiverBandRows || (row === northRiverBandRows && col >= width - 5);
+      // Sabuk sungai mengalir alami di tepi utara & tepi timur lembah
+      const riverMeanderOffset = Math.round(Math.sin(col * 0.12) * 0.8);
+      const isNorthRiver = row < Math.max(1, northRiverBandRows + riverMeanderOffset);
+      const isEastRiver = col >= width - eastRiverBandCols + Math.round(Math.sin(row * 0.14) * 0.7);
+      const isRiver = isNorthRiver || isEastRiver;
 
-      const isMainSpinePath = !isRiver && col === mainSpinePathCol && row >= 3;
+      const isMainSpinePath =
+        !isRiver &&
+        col === mainSpinePathCol &&
+        row >= northRiverBandRows + 2;
       const isCrossPath =
-        !isRiver && row === crossAvenuePathRow && col >= 3 && col <= width - 4;
+        !isRiver &&
+        row === crossAvenuePathRow &&
+        col >= 16 &&
+        col <= width - eastRiverBandCols - 3;
 
       const terrain = isRiver
         ? 'RIVER'
@@ -208,7 +220,7 @@ export function createInitialValleyGrid(
 
       // Tile rumput yang berdekatan dengan sungai mendapat nilai keasrian dasar lebih tinggi
       const nearRiverBonus =
-        !isRiver && row <= northRiverBandRows + 1
+        !isRiver && (row <= northRiverBandRows + 2 || col >= width - eastRiverBandCols - 2)
           ? config.aestheticBaseScores.riverBankBonus
           : 0;
 

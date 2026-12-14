@@ -199,9 +199,14 @@ export function tickAgricultureProduction(
   }
 
   const cropConfig = config.agricultureTimers[facility.activeRecipeOrCropId];
+  const levelSpeedMult = 1 + Math.min(0.6, 0.2 * Math.max(0, facility.level - 1));
+  const bonusYield = Math.min(2, Math.max(0, facility.level - 1));
+  const effectiveYieldQty = cropConfig.harvestYieldQty + bonusYield;
+
   const nextFacility: FacilityInstance = {
     ...facility,
-    productionProgressSec: facility.productionProgressSec + Math.max(0, dtSec),
+    productionProgressSec:
+      facility.productionProgressSec + Math.max(0, dtSec) * levelSpeedMult,
   };
   const nextWarehouse = cloneWarehouse(warehouse);
   let harvestedQty = 0;
@@ -217,7 +222,7 @@ export function tickAgricultureProduction(
       break;
     }
 
-    const actualStored = Math.min(cropConfig.harvestYieldQty, freeSpace);
+    const actualStored = Math.min(effectiveYieldQty, freeSpace);
     const targetItem = nextWarehouse.items[cropConfig.cropItemId];
     targetItem.quantity += actualStored;
     targetItem.totalProducedToday += actualStored;
@@ -322,7 +327,9 @@ export function tickKitchenProduction(
   }
 
   const recipe = config.kitchenRecipes[runnableRecipeId];
-  nextFacility.productionProgressSec += Math.max(0, dtSec);
+  const kitchenSpeedMult =
+    1 + Math.min(0.6, 0.2 * Math.max(0, facility.level - 1));
+  nextFacility.productionProgressSec += Math.max(0, dtSec) * kitchenSpeedMult;
 
   let craftedQty = 0;
   while (nextFacility.productionProgressSec >= recipe.craftDurationSec) {

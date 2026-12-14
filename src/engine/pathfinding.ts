@@ -1,18 +1,9 @@
 // Target Path: src/engine/pathfinding.ts
-// Algoritma A* Pathfinding ringan dan deterministik khusus di atas tile jalan setapak (PATH)
-// untuk pergerakan agen pengunjung pada grid 24x24 Stride & Bar Valley.
+// Algoritma A* Pathfinding cepat dengan Binary Min-Heap & indeks numerik khusus tile jalan setapak (PATH)
+// untuk pergerakan agen pengunjung pada grid 125x125 Stride & Bar Valley.
 
 import { isWithinGridBounds, manhattanDistance } from './gridSystem';
 import { GridCoord, GridTile } from '../types/gameTypes';
-
-interface AStarNode {
-  coord: GridCoord;
-  key: string;
-  gCost: number;
-  hCost: number;
-  fCost: number;
-  parentKey: string | null;
-}
 
 const ORTHOGONAL_DIRS: readonly GridCoord[] = [
   { col: 0, row: -1 }, // Utara
@@ -21,8 +12,75 @@ const ORTHOGONAL_DIRS: readonly GridCoord[] = [
   { col: -1, row: 0 }, // Barat
 ];
 
-function coordKey(coord: GridCoord): string {
-  return `${coord.col},${coord.row}`;
+interface HeapEntry {
+  idx: number;
+  fCost: number;
+  hCost: number;
+}
+
+class MinHeap {
+  private data: HeapEntry[] = [];
+
+  public get size(): number {
+    return this.data.length;
+  }
+
+  public push(entry: HeapEntry): void {
+    this.data.push(entry);
+    this.bubbleUp(this.data.length - 1);
+  }
+
+  public pop(): HeapEntry | undefined {
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length > 0 && last) {
+      this.data[0] = last;
+      this.sinkDown(0);
+    }
+    return top;
+  }
+
+  private bubbleUp(i: number): void {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) < 0) {
+        const tmp = this.data[i];
+        this.data[i] = this.data[parent];
+        this.data[parent] = tmp;
+        i = parent;
+      } else {
+        break;
+      }
+    }
+  }
+
+  private sinkDown(i: number): void {
+    const n = this.data.length;
+    while (true) {
+      const left = (i << 1) + 1;
+      const right = left + 1;
+      let smallest = i;
+      if (left < n && this.compare(this.data[left], this.data[smallest]) < 0) {
+        smallest = left;
+      }
+      if (right < n && this.compare(this.data[right], this.data[smallest]) < 0) {
+        smallest = right;
+      }
+      if (smallest !== i) {
+        const tmp = this.data[i];
+        this.data[i] = this.data[smallest];
+        this.data[smallest] = tmp;
+        i = smallest;
+      } else {
+        break;
+      }
+    }
+  }
+
+  private compare(a: HeapEntry, b: HeapEntry): number {
+    if (a.fCost !== b.fCost) return a.fCost - b.fCost;
+    return a.hCost - b.hCost;
+  }
 }
 
 /**
@@ -51,76 +109,61 @@ export function findPathOnWalkway(
     return [];
   }
 
-  const startKey = coordKey(start);
-  const goalKey = coordKey(goal);
+  const height = grid.length;
+  const width = grid[0].length;
+  const totalCells = width * height;
 
-  const openMap = new Map<string, AStarNode>();
-  const closedMap = new Map<string, AStarNode>();
+  const startIdx = start.row * width + start.col;
+  const goalIdx = goal.row * width + goal.col;
 
-  const initialH = manhattanDistance(start, goal);
-  openMap.set(startKey, {
-    coord: { ...start },
-    key: startKey,
-    gCost: 0,
-    hCost: initialH,
-    fCost: initialH,
-    parentKey: null,
-  });
+  const gCosts = new Int32Array(totalCells);
+  gCosts.fill(0x3fffffff);
+  const parents = new Int32Array(totalCells);
+  parents.fill(-1);
+  const closed = new Uint8Array(totalCells);
 
-  while (openMap.size > 0) {
-    // Pilih node dengan fCost terendah (tie-break pada hCost terendah agar pencarian fokus ke tujuan)
-    let current: AStarNode | null = null;
-    for (const candidate of openMap.values()) {
-      if (
-        current === null ||
-        candidate.fCost < current.fCost ||
-        (candidate.fCost === current.fCost && candidate.hCost < current.hCost)
-      ) {
-        current = candidate;
-      }
-    }
+  gCosts[startIdx] = 0;
+  const heap = new MinHeap();
+  const initH = manhattanDistance(start, goal);
+  heap.push({ idx: startIdx, fCost: initH, hCost: initH });
 
-    if (!current) break;
+  while (heap.size > 0) {
+    const current = heap.pop()!;
+    const curIdx = current.idx;
+    if (closed[curIdx]) continue;
+    closed[curIdx] = 1;
 
-    openMap.delete(current.key);
-    closedMap.set(current.key, current);
-
-    if (current.key === goalKey) {
+    if (curIdx === goalIdx) {
       const reconstructed: GridCoord[] = [];
-      let cursor: AStarNode | undefined = current;
-      while (cursor && cursor.parentKey !== null) {
-        reconstructed.push({ ...cursor.coord });
-        cursor = closedMap.get(cursor.parentKey);
+      let cursor = curIdx;
+      while (cursor !== startIdx && cursor !== -1) {
+        const r = Math.floor(cursor / width);
+        const c = cursor % width;
+        reconstructed.push({ col: c, row: r });
+        cursor = parents[cursor];
       }
       reconstructed.reverse();
       return reconstructed;
     }
 
+    const curRow = Math.floor(curIdx / width);
+    const curCol = curIdx % width;
+    const nextG = gCosts[curIdx] + 1;
+
     for (const dir of ORTHOGONAL_DIRS) {
-      const nextCoord: GridCoord = {
-        col: current.coord.col + dir.col,
-        row: current.coord.row + dir.row,
-      };
+      const nc = curCol + dir.col;
+      const nr = curRow + dir.row;
+      if (nr < 0 || nr >= height || nc < 0 || nc >= width) continue;
+      if (grid[nr][nc].terrain !== 'PATH') continue;
 
-      if (!isWithinGridBounds(nextCoord, grid)) continue;
-      if (grid[nextCoord.row][nextCoord.col].terrain !== 'PATH') continue;
+      const nIdx = nr * width + nc;
+      if (closed[nIdx]) continue;
 
-      const nextKey = coordKey(nextCoord);
-      if (closedMap.has(nextKey)) continue;
-
-      const tentativeG = current.gCost + 1;
-      const existingOpen = openMap.get(nextKey);
-
-      if (!existingOpen || tentativeG < existingOpen.gCost) {
-        const hCost = manhattanDistance(nextCoord, goal);
-        openMap.set(nextKey, {
-          coord: nextCoord,
-          key: nextKey,
-          gCost: tentativeG,
-          hCost,
-          fCost: tentativeG + hCost,
-          parentKey: current.key,
-        });
+      if (nextG < gCosts[nIdx]) {
+        gCosts[nIdx] = nextG;
+        parents[nIdx] = curIdx;
+        const hCost = Math.abs(nc - goal.col) + Math.abs(nr - goal.row);
+        heap.push({ idx: nIdx, fCost: nextG + hCost, hCost });
       }
     }
   }
