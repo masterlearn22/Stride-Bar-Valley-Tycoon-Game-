@@ -1,0 +1,19 @@
+{
+  "name": "Stride & Bar Valley",
+  "short_name": "StrideValley",
+  "description": "Offline 2D Isometric Sports, Calisthenics & Nutrition Tycoon",
+  "start_url": "/stride-and-bar-valley/",
+  "scope": "/stride-and-bar-valley/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e9f0e6",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
